@@ -628,8 +628,10 @@ const pick = (a,u) => { const f=Math.min(Math.max(u,0),1)*(a.length-1), i=Math.m
 const halfWidth = u => pick(HALF,u), sheer = u => pick(TOP,u), hullX = u => -4.581 + (4.651-(-4.581))*u;
 const DECK_Y = 0.761;
 
+// Opened as a local file, blob fetches never resolve, so decode GLB textures with image elements.
+function glbLoader(){ const l = new GLTFLoader(); if (location.protocol === 'file:') l.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'file_textures' }; }); return l; }
 const bytes = Uint8Array.from(atob(window.TUG_GLB), c => c.charCodeAt(0));
-const tug = (await new GLTFLoader().parseAsync(bytes.buffer, '')).scene;
+const tug = (await glbLoader().parseAsync(bytes.buffer, '')).scene;
 tug.rotation.y = Math.PI; tug.scale.setScalar(0.9); tug.position.y = -0.405;
 tug.traverse(o => {
   if(!o.isMesh) return;
