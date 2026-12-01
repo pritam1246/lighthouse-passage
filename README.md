@@ -2,7 +2,7 @@
 
 # 🌊 Lighthouse Passage
 
-**Steer a weathered tugboat through a storm sea, around a lighthouse island. It runs in your web browser, with nothing to install.**
+**Steer a weathered tugboat through a storm sea, past a lighthouse island and a fishing hut on stilts. It runs in your web browser, with nothing to install.**
 
 <a href="https://pritam1246.github.io/lighthouse-passage/"><img src="https://img.shields.io/badge/▶_PLAY_IN_BROWSER-2ea44f?style=for-the-badge" alt="Play in browser" height="44"></a>
 &nbsp;
@@ -17,7 +17,7 @@
 ## ▶ Play online (easiest)
 
 1. Open **<https://pritam1246.github.io/lighthouse-passage/>** on a computer.
-2. Wait for it to load. The first visit downloads about 54 MB, which can take a minute.
+2. Wait for it to load. The first visit downloads about 65 MB, which can take a minute.
 3. Drive with **W A S D** or the **arrow keys**. Drag with the mouse to look around.
 
 Use a recent Chrome, Edge, Firefox or Safari. It needs a keyboard, so it works best on a laptop or desktop rather than a phone.
@@ -41,7 +41,7 @@ You still need an internet connection the first time, because the 3D engine (thr
 | **Space** | Freeze the moment |
 | **H** | Hide or show the side panel |
 
-In the side panel you can switch between **Calm** and **Storm**, try the **Moonlit** and **Dusk** skies, or press **Splash now**.
+In the side panel you can switch between **Calm** and **Storm**, try the **Moonlit** and **Dusk** skies, press **Splash now**, or **Visit the hut** to jump next to the fishing hut.
 
 ## 📸 Screenshots
 
@@ -55,7 +55,7 @@ Earlier stages of the project, also playable online:
 
 | Scene | Link |
 | --- | --- |
-| Tugboat and lighthouse island (main) | [Play](https://pritam1246.github.io/lighthouse-passage/) |
+| Tugboat, lighthouse island and fishing hut (main) | [Play](https://pritam1246.github.io/lighthouse-passage/) |
 | Tugboat in open water | [Play](https://pritam1246.github.io/lighthouse-passage/open-water-tug.html) |
 | Storm sea, splashes and underwater view (simple boat) | [Play](https://pritam1246.github.io/lighthouse-passage/open-water.html) |
 | The first calm-water study | [Play](https://pritam1246.github.io/lighthouse-passage/calm-sea.html) |
@@ -74,7 +74,8 @@ Earlier stages of the project, also playable online:
 - Gerstner waves, a foam map that follows the boat, planar reflections and a refraction pass
 - Spray, bow sheets and bubbles as particle and shader effects (not a fluid simulation)
 - Procedural sky; underwater view with total internal reflection and depth absorption
-- The Blender models' procedural materials baked to textures, then embedded as base64 GLB in `tugboat-model.js` and `lighthouse-model.js`
+- The Blender models' procedural materials baked to textures, then embedded as base64 GLB in `tugboat-model.js`, `lighthouse-model.js` and `hut-model.js`
+- Extra weathering on the hut drawn in the shader: wood grain, a wet algae band with barnacles where the waves reach, and salt crust
 
 ### Run from a local server
 
@@ -92,6 +93,6 @@ The scripts in `tools/` bake and export from the original `.blend` files, which 
 blender -b --factory-startup --disable-autoexec YourBoat.blend -P tools/export_tug.py
 ```
 
-The pages load the `.glb` as a base64 string (`window.TUG_GLB` or `window.LIGHT_GLB`) from the matching `*-model.js` file.
+The pages load the `.glb` as a base64 string (`window.TUG_GLB`, `window.LIGHT_GLB` or `window.HUT_GLB`) from the matching `*-model.js` file.
 
 </details>

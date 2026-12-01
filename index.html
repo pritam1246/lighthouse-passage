@@ -27,7 +27,7 @@
   <h2>Sea</h2>
   <div class="row" id="seas"><button data-sea="Calm">Calm</button><button data-sea="Storm">Storm</button><button id="splashNow">Splash now</button></div>
   <h2>View</h2>
-  <div class="row" id="views"><button data-view="above">Above</button><button data-view="under">Underwater</button><button id="frameLight">Follow lighthouse</button></div>
+  <div class="row" id="views"><button data-view="above">Above</button><button data-view="under">Underwater</button><button id="frameLight">Follow lighthouse</button><button id="frameHut">Visit the hut</button></div>
   <h2>Light</h2>
   <div class="row" id="moods"></div>
   <h2>Tune</h2>
@@ -51,6 +51,7 @@
 
 <script src="tugboat-model.js"></script>
 <script src="lighthouse-model.js"></script>
+<script src="hut-model.js"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -219,7 +220,7 @@ const waterMat = new THREE.ShaderMaterial({
     resolution:{value:new THREE.Vector2(1,1)}, boatInv:{value:new THREE.Matrix4()},
     texMatrix:{value:new THREE.Matrix4()}, deep:{value:new Col()}, horizon:{value:horizonCol},
     sunDir:{value:sunDir}, sunCol:{value:new Col()}, sunPow:{value:1},
-    useSky:{value:1}, useBoat:{value:1}, haze:{value:1}, islePos:{value:new THREE.Vector2(-34,-34)}, isleRot:{value:Math.PI/4}, beamDir:{value:new THREE.Vector2(1,0)}, beamGlint:{value:1}, foamMap:{value:null}, foamCentre:{value:null},
+    useSky:{value:1}, useBoat:{value:1}, haze:{value:1}, islePos:{value:new THREE.Vector2(-34,-34)}, piles:{value:Array.from({length:12}, () => new THREE.Vector3(1e5,1e5,0))}, isleRot:{value:Math.PI/4}, beamDir:{value:new THREE.Vector2(1,0)}, beamGlint:{value:1}, foamMap:{value:null}, foamCentre:{value:null},
     lampPos:{value:new V3()}
   },
   vertexShader:`
@@ -249,6 +250,7 @@ const waterMat = new THREE.ShaderMaterial({
     ${inscatterGLSL}
     vec2 slope(float size,vec2 drift){ return texture2D(ripples,vW.xz/size+drift*time).rg*2.-1.; }
 
+    uniform vec3 piles[12];
     uniform vec2 islePos, beamDir; uniform float isleRot, beamGlint;
     const float SHORE[64]=float[64](9.24,8.70,8.31,7.92,7.51,7.22,6.99,6.98,7.31,7.97,8.86,9.72,10.47,11.29,12.06,12.61,13.02,13.46,13.72,14.04,14.43,14.83,14.97,14.64,14.04,13.42,12.86,12.37,11.95,11.53,10.45,9.00,8.02,7.51,7.20,7.01,6.98,7.15,7.55,8.17,8.97,9.88,10.88,11.53,12.10,12.44,12.79,13.04,13.23,13.42,13.55,13.58,13.56,13.58,13.53,13.45,13.20,12.99,12.80,12.38,11.91,11.20,10.57,9.90);
     // distance from this point to the island's rocks
@@ -311,6 +313,15 @@ const waterMat = new THREE.ShaderMaterial({
         float lap=1.-smoothstep(0.,max(surge,.6)+1.2,d);
         float rings=pow(max(sin(d*1.15-time*2.1),0.),5.)*(1.-smoothstep(3.,13.,d));
         surf=(lap*(.55+.9*holes)+rings*holes*.8)*(.4+.6*rough);
+      }
+      vec2 hq=vW.xz-piles[0].xy;
+      if(dot(hq,hq)<900.){
+        float wrap=0.;
+        for(int i=0;i<12;i++){
+          float d=length(vW.xz-piles[i].xy)-piles[i].z+(noise(vW.xz*2.3+time*.9)-.5)*.5;
+          wrap=max(wrap, 1.-smoothstep(0.,.45+.9*rough+max(vW.y,0.)*.4,d));
+        }
+        surf+=wrap*(.45+.9*holes)*(.45+.55*rough);
       }
       float foam=clamp((crest*1.3+streak)*(.25+holes)+trail+surf,0.,1.)*foamOn;
 
@@ -807,6 +818,66 @@ for(const dir of [1,-1]){
   const m = new THREE.Mesh(cone, beamMat); m.rotation.y = dir>0 ? 0 : Math.PI; m.frustumCulled = false; beam.add(m);
 }
 
+
+/* ---------- shark fishing hut on stilts ---------- */
+const HUT = {x:-52, z:26, y:.35, s:1.5};
+HUT.rot = Math.atan2(ISLE.x-HUT.x, ISLE.z-HUT.z);           // jetty points at the lighthouse
+const hutGLB = Uint8Array.from(atob(window.HUT_GLB), c => c.charCodeAt(0));
+const hutModel = (await glbLoader().parseAsync(hutGLB.buffer, '')).scene;
+const hut = new THREE.Group(); hut.add(hutModel);
+hut.position.set(HUT.x, HUT.y-0.1*HUT.s, HUT.z); hut.rotation.y = HUT.rot; hut.scale.setScalar(HUT.s);
+scene.add(hut);
+// extra weathering on top of the baked paint: wood grain, a wet algae band where the waves reach,
+// barnacle specks and a salt crust just above it. All in world space, so it lines up across parts.
+function weatherHut(material, timber){
+  material.onBeforeCompile = shader => {
+    shader.uniforms.grain = {value:grainTex};
+    shader.uniforms.time = waterMat.uniforms.time;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHutW; varying vec3 vHutN;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvHutW=(modelMatrix*vec4(transformed,1.)).xyz; vHutN=normalize(mat3(modelMatrix)*objectNormal);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D grain; uniform float time; varying vec3 vHutW; varying vec3 vHutN;
+        float hg(vec2 p){ return texture2D(grain,p).r; }
+        // grain stretched along the boards: vertical on walls and stilts, flat on decks
+        float woodGrain(){ vec3 w=abs(vHutN); w/=dot(w,vec3(1.));
+          return hg(vec2(vHutW.z*2.6,vHutW.y*.18))*w.x + hg(vec2(vHutW.x*.22,vHutW.z*.22)+hg(vHutW.xz*.05)*.3)*w.y + hg(vec2(vHutW.x*2.6,vHutW.y*.18))*w.z; }
+        float tri(float k){ vec3 w=abs(vHutN); w/=dot(w,vec3(1.));
+          return hg(vHutW.zy*k)*w.x+hg(vHutW.xz*k)*w.y+hg(vHutW.xy*k)*w.z; }
+        float hutWet(){ float line=1.5+sin(time*.9+vHutW.x*.3)*.25+(tri(.3)-.5)*1.4; return 1.-smoothstep(line-.5,line+.6,vHutW.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        ${timber ? `float g=woodGrain();
+        diffuseColor.rgb *= .78+.44*smoothstep(.2,.8,g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.72,.66,.6), smoothstep(.62,.8,tri(1.7))*.55);` : ''}
+        float wet=hutWet();
+        float algae=wet*smoothstep(.35,.7,tri(.9));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*.42, wet);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07,.11,.06), algae*.75);
+        float barn=wet*step(.83,tri(5.5))*smoothstep(.2,.9,1.-(vHutW.y-.2)*.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55,.53,.48), barn*.8);
+        float salt=(1.-wet)*(1.-smoothstep(2.1,3.4,vHutW.y))*smoothstep(.55,.75,tri(2.2));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.82,.84,.82), salt*.35);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .18, hutWet()*(1.-step(.83,tri(5.5))));');
+  };
+}
+hutModel.traverse(o => {
+  if(!o.isMesh) return;
+  const m = o.material;
+  for(const k of ['map','normalMap','roughnessMap']) if(m[k]) m[k].anisotropy = 8;
+  m.transparent = false;
+  if(!/window glass|^Birds|^Vine/.test(m.name)) weatherHut(m, /^(Hut \| (chalky|faded coral|salmon)|Dock)/.test(m.name));
+  if(/^(Vine|Cloth|Hut \| yellow fabric)/.test(m.name)) m.side = THREE.DoubleSide;
+  if(/window glass/.test(m.name)){ m.emissive.set('#ffd9a0'); m.emissiveIntensity = 1.6; }
+});
+// a point in the Blender file (x, y on the ground plane) placed into the world
+const hutPoint = (x, y) => new V3(x, 0, -y).multiplyScalar(HUT.s).applyAxisAngle(new V3(0,1,0), HUT.rot).add(hut.position);
+waterMat.uniforms.piles.value = [[-2.0, -1.26, 0.167], [1.95, -1.26, 0.181], [-2.0, 1.2, 0.181], [1.95, 1.2, 0.167], [-2.9, -1.2, 0.177], [-2.9, 1.2, 0.186], [-1.823, -4.421, 0.09], [0.814, -6.198, 0.09], [3.787, -8.201, 0.09], [-0.717, -2.779, 0.09], [1.92, -4.556, 0.09], [4.893, -6.559, 0.09]].map(([x,y,r]) => { const p = hutPoint(x,y); return new V3(p.x, p.z, r*HUT.s); });
+// the boat bumps into the hut and the jetty instead of sailing through them
+const HUT_SOLID = [[-2.4,0, 1.45,0, 1.7], [-0.9,-2.2, 4.34,-7.38, 1.2]]
+  .map(([ax,ay,bx,by,r]) => ({a:hutPoint(ax,ay), b:hutPoint(bx,by), r:r*HUT.s}));
+const hutWindow = new THREE.PointLight('#ffc27a', 30, 16, 1.8); hutWindow.position.copy(hutPoint(0.3,-2.6)).setY(7.2); scene.add(hutWindow);
+
 /* ---------- distant ice and rock ---------- */
 function lump(radius, sx, sy, sz, material, x, y, z, seed){
   const g = new THREE.IcosahedronGeometry(radius, 14), p = g.attributes.position, v = new V3();
@@ -896,7 +967,7 @@ function renderReflection(){
 }
 
 /* ---------- controls ---------- */
-let mood = 'Storm', view = 'above', submerged = false, autoFrame = true, beamAngle = 0;
+let mood = 'Storm', view = 'above', submerged = false, autoFrame = true, beamAngle = 0, frameOn = null;
 controls.addEventListener('start', () => autoFrame = false);
 const mark = (id, test) => { for(const b of $(id).children) b.classList.toggle('on', test(b)); };
 
@@ -974,7 +1045,16 @@ function setPreset(name){
 $('splashNow').onclick = () => splash(1.2, Math.cos(state.heading), -Math.sin(state.heading));
 $('seas').onclick = e => e.target.dataset.sea && setPreset(e.target.dataset.sea);
 $('views').onclick = e => e.target.dataset.view && setView(e.target.dataset.view);
-$('frameLight').onclick = () => { if(view!=='above') setView('above'); autoFrame = true; };
+$('frameLight').onclick = () => { frameOn = ISLE; if(view!=='above') setView('above'); autoFrame = true; };
+$('frameHut').onclick = () => {                         // sail over to the hut and look at it
+  frameOn = HUT; if(view!=='above') setView('above'); autoFrame = true;
+  const a = Math.atan2(HUT.x-ISLE.x, HUT.z-ISLE.z) - .45;
+  Object.assign(state, {x:ISLE.x+Math.sin(a)*48, z:ISLE.z+Math.cos(a)*48, speed:0});
+  state.heading = Math.atan2(-(HUT.z-state.z), HUT.x-state.x);
+  controls.target.set(state.x, 4.6, state.z);
+  const b = Math.atan2(state.x-HUT.x, state.z-HUT.z) + .3;
+  camera.position.set(state.x+Math.sin(b)*25, 7.5, state.z+Math.cos(b)*25);
+};
 
 let moving = true, sprayOn = true, cruise = true;
 function apply(){
@@ -1165,6 +1245,12 @@ function frame(){
     const dx = state.x-ISLE.x, dz = state.z-ISLE.z, d = Math.hypot(dx,dz), limit = shoreAt(dx,dz)*1.08+5;
     if(d < limit){ state.x = ISLE.x+dx/d*limit; state.z = ISLE.z+dz/d*limit; state.speed *= .9; }
   }
+  for(const c of HUT_SOLID){                             // so are the hut's stilts and jetty
+    const abx = c.b.x-c.a.x, abz = c.b.z-c.a.z;
+    const k = Math.max(0, Math.min(1, ((state.x-c.a.x)*abx+(state.z-c.a.z)*abz)/(abx*abx+abz*abz)));
+    const qx = c.a.x+abx*k, qz = c.a.z+abz*k, dx = state.x-qx, dz = state.z-qz, d = Math.hypot(dx,dz) || 1e-3, lim = c.r+3;
+    if(d < lim){ state.x = qx+dx/d*lim; state.z = qz+dz/d*lim; state.speed *= .9; }
+  }
 
   // float on springs: the hull lags behind the water, which is what makes it slam
   const bow = waveHeight(state.x+fx*3.2, state.z+fz*3.2, t), stern = waveHeight(state.x-fx*3.2, state.z-fz*3.2, t);
@@ -1214,7 +1300,7 @@ function frame(){
   camera.position.add(delta); controls.target.add(delta);
   if(autoFrame && view==='above'){                       // keep the lighthouse behind the boat
     const ox_ = camera.position.x-controls.target.x, oz_ = camera.position.z-controls.target.z;
-    const now = Math.atan2(ox_, oz_), goal = Math.atan2(state.x-ISLE.x, state.z-ISLE.z) + .3;
+    const F = frameOn || ISLE, now = Math.atan2(ox_, oz_), goal = Math.atan2(state.x-F.x, state.z-F.z) + .3;
     const a = now + Math.atan2(Math.sin(goal-now), Math.cos(goal-now))*Math.min(1, elapsed*1.4), reach = Math.hypot(ox_, oz_);
     camera.position.x = controls.target.x + Math.sin(a)*reach; camera.position.z = controls.target.z + Math.cos(a)*reach;
   }
@@ -1257,7 +1343,7 @@ setPreset('Storm');
 resize();
 $('msg').remove();
 renderer.setAnimationLoop(frame);
-window.demo = {ISLE, island, beam, frame_:()=>autoFrame=false, splash:()=>$('splashNow').click(), freeze:v=>frozen=v, clumps, deckWet, burst, state, hull, setMood, setView, setPreset, renderer, camera, controls, frame, drops, waveHeight};
+window.demo = {ISLE, island, HUT, hut, hutPoint, beam, frame_:()=>autoFrame=false, splash:()=>$('splashNow').click(), freeze:v=>frozen=v, clumps, deckWet, burst, state, hull, setMood, setView, setPreset, renderer, camera, controls, frame, drops, waveHeight};
 </script>
 <script>
   // shown only if the 3D library cannot load
