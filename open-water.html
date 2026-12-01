@@ -1028,11 +1028,23 @@ function frame(){
   const yT = (bow+stern+port+star)/4;
   const pT = Math.atan2(bow-stern, 6.4) + state.speed*.006, rT = -Math.atan2(star-port, 2.8)*.8;
   if(moving){
-    hull.vy += ((yT-hull.y)*9 - hull.vy*2.2)*dt;     hull.y += hull.vy*dt;
-    hull.vp += ((pT-hull.pitch)*6 - hull.vp*1.3)*dt; hull.pitch += hull.vp*dt;
+    // springs pull toward the water and damp against the water's own motion (not absolute speed),
+    // with soft buoyancy limits instead of hard clamps, in small substeps so slow frames stay smooth
+    const vW = hull.yT == null || dt <= 0 ? 0 : (yT-hull.yT)/dt, vpT = hull.pT == null || dt <= 0 ? 0 : (pT-hull.pT)/dt;
+    const y0T = hull.yT ?? yT, p0T = hull.pT ?? pT, n = Math.max(1, Math.ceil(dt/.008)), s = dt/n;
+    for(let k = 1; k <= n; k++){
+      const wy = y0T+(yT-y0T)*k/n, wp = p0T+(pT-p0T)*k/n;
+      let a = (wy-hull.y)*10 + (vW-hull.vy)*3.2;
+      const over = hull.y-(wy+.7), under = (wy-.35)-hull.y;
+      if(over > 0) a -= over*40;                         // airborne: falls back harder
+      if(under > 0) a += under*70 + (vW-hull.vy)*6;      // buried: buoyancy grows quickly
+      hull.vy += a*s; hull.y += hull.vy*s;
+      hull.vp += ((wp-hull.pitch)*8 + (vpT-hull.vp)*2.8)*s; hull.pitch += hull.vp*s;
+    }
+    hull.yT = yT; hull.pT = pT;
     hull.vr += ((rT-hull.roll)*12 - hull.vr*2.8)*dt;  hull.roll += hull.vr*dt;
-    hull.y = Math.min(Math.max(hull.y, yT-.5), yT+.9);
-  } else Object.assign(hull, {y:0,vy:0,pitch:0,vp:0,roll:0,vr:0});
+    hull.y = Math.min(Math.max(hull.y, yT-1.6), yT+1.6); // safety net only; never reached in normal seas
+  } else Object.assign(hull, {y:0,vy:0,pitch:0,vp:0,roll:0,vr:0,yT:null,pT:null});
   boat.position.set(state.x, hull.y, state.z);
   boat.rotation.set(hull.roll, state.heading, hull.pitch, 'YZX');
   boat.updateMatrixWorld();
