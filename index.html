@@ -820,7 +820,7 @@ for(const dir of [1,-1]){
 
 
 /* ---------- shark fishing hut on stilts ---------- */
-const HUT = {x:-52, z:26, y:.35, s:1.5};
+const HUT = {x:-62, z:58, y:.35, s:1.5};                     // about 96 m out from the lighthouse
 HUT.rot = Math.atan2(ISLE.x-HUT.x, ISLE.z-HUT.z);           // jetty points at the lighthouse
 const hutGLB = Uint8Array.from(atob(window.HUT_GLB), c => c.charCodeAt(0));
 const hutModel = (await glbLoader().parseAsync(hutGLB.buffer, '')).scene;
@@ -868,7 +868,7 @@ hutModel.traverse(o => {
   m.transparent = false;
   if(!/window glass|^Birds|^Vine/.test(m.name)) weatherHut(m, /^(Hut \| (chalky|faded coral|salmon)|Dock)/.test(m.name));
   if(/^(Vine|Cloth|Hut \| yellow fabric)/.test(m.name)) m.side = THREE.DoubleSide;
-  if(/window glass/.test(m.name)){ m.emissive.set('#ffd9a0'); m.emissiveIntensity = 1.6; }
+  if(/window glass/.test(m.name)){ m.emissive.set('#e8b878'); m.emissiveIntensity = .35; }
 });
 // a point in the Blender file (x, y on the ground plane) placed into the world
 const hutPoint = (x, y) => new V3(x, 0, -y).multiplyScalar(HUT.s).applyAxisAngle(new V3(0,1,0), HUT.rot).add(hut.position);
@@ -876,7 +876,7 @@ waterMat.uniforms.piles.value = [[-2.0, -1.26, 0.167], [1.95, -1.26, 0.181], [-2
 // the boat bumps into the hut and the jetty instead of sailing through them
 const HUT_SOLID = [[-2.4,0, 1.45,0, 1.7], [-0.9,-2.2, 4.34,-7.38, 1.2]]
   .map(([ax,ay,bx,by,r]) => ({a:hutPoint(ax,ay), b:hutPoint(bx,by), r:r*HUT.s}));
-const hutWindow = new THREE.PointLight('#ffc27a', 30, 16, 1.8); hutWindow.position.copy(hutPoint(0.3,-2.6)).setY(7.2); scene.add(hutWindow);
+const hutWindow = new THREE.PointLight('#ffb466', 4, 7, 2); hutWindow.position.copy(hutPoint(0.3,-2.6)).setY(7.2); scene.add(hutWindow);
 
 /* ---------- distant ice and rock ---------- */
 function lump(radius, sx, sy, sz, material, x, y, z, seed){
@@ -1048,8 +1048,8 @@ $('views').onclick = e => e.target.dataset.view && setView(e.target.dataset.view
 $('frameLight').onclick = () => { frameOn = ISLE; if(view!=='above') setView('above'); autoFrame = true; };
 $('frameHut').onclick = () => {                         // sail over to the hut and look at it
   frameOn = HUT; if(view!=='above') setView('above'); autoFrame = true;
-  const a = Math.atan2(HUT.x-ISLE.x, HUT.z-ISLE.z) - .45;
-  Object.assign(state, {x:ISLE.x+Math.sin(a)*48, z:ISLE.z+Math.cos(a)*48, speed:0});
+  const a = HUT.rot + .7;                               // off to one side of the jetty
+  Object.assign(state, {x:HUT.x+Math.sin(a)*24, z:HUT.z+Math.cos(a)*24, speed:0});
   state.heading = Math.atan2(-(HUT.z-state.z), HUT.x-state.x);
   controls.target.set(state.x, 4.6, state.z);
   const b = Math.atan2(state.x-HUT.x, state.z-HUT.z) + .3;
