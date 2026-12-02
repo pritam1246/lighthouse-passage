@@ -699,13 +699,7 @@ function lump(radius, sx, sy, sz, material, x, y, z, seed){
 }
 const iceMat = new THREE.MeshStandardMaterial({color:'#cfe2ea', roughness:.55, flatShading:false});
 const rockMat = new THREE.MeshStandardMaterial({color:'#252d34', roughness:.75, flatShading:true});
-lump(5, 1.5, .55, 1, iceMat, 42, .2, -48, 1.3);
-lump(3, 1.4, .45, 1, iceMat, 70, .1, 12, 4.1);
-lump(2, 1.6, .4, 1, iceMat, -30, .1, -66, 2.2);
-lump(9, 1.3, .5, 1, iceMat, -150, .3, -190, 5.4);
-lump(60, 1.7, .75, 1, rockMat, 330, -6, -480, 2.7);
-lump(40, 1.5, .8, 1, rockMat, 460, -5, -400, 6.2);
-lump(75, 2.0, .55, 1, rockMat, -650, -8, -260, .8);
+// open-sea ice and rocks removed (the lump helper above is kept for reuse)
 
 const floes = scene.children.filter(o => o.isMesh && o.material===iceMat);
 const sunLight = new THREE.DirectionalLight('#ffffff', 1.4);
